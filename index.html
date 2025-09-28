@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Formularz Torty</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ADD8E6">
+<link href="https://fonts.googleapis.com/css2?family=Hello&display=swap" rel="stylesheet">
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
+</script>
+<style>
+  body {
+    font-family: 'Hello', sans-serif;
+    margin: 0;
+    padding: 0;
+    background-color: #ADD8E6;
+  }
+  .container { max-width: 600px; margin: auto; padding: 20px; }
+  h1 { text-align: center; font-size: 2em; margin-bottom: 10px; }
+
+  /* Zakładki */
+  .tabs { display: flex; justify-content: center; margin: 10px 0; }
+  .tab-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    background: #0077cc;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .tab-btn.active { background: #005fa3; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Formularz */
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+  }
+  label { font-weight: bold; }
+  input, select, textarea {
+    padding: 10px;
+    font-size: 16px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+    width: 100%;
+    transition: 0.2s;
+  }
+  input:focus, textarea:focus, select:focus {
+    border-color: #0077cc;
+    box-shadow: 0 0 4px rgba(0,119,204,0.4);
+    outline: none;
+  }
+  button.submit-btn {
+    background: #0077cc;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 12px;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  button.submit-btn:hover { background: #005fa3; }
+  img.logo {
+    display: block;
+    margin: 20px auto;
+    max-width: 180px;
+  }
+
+  /* Tabela */
+  .controls { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .table-section {
+    background: white;
+    padding: 15px;
+    border-radius: 10px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+  }
+  .row {
+    padding: 8px;
+    border-bottom: 1px solid #ddd;
+    font-family: monospace;
+    white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Formularz</h1>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="formTab">Formularz</button>
+    <button class="tab-btn" data-tab="tableTab">Tabela</button>
+  </div>
+
+  <!-- FORMULARZ -->
+  <div id="formTab" class="tab-content active">
+    <form id="dataForm">
+      <label for="klient">Klient</label>
+      <input type="text" id="klient" required>
+
+      <label for="ilosc">Ilość osób</label>
+      <input type="number" id="ilosc" required>
+
+      <label for="smak">Smak tortu</label>
+      <input type="text" id="smak" required>
+
+      <label for="tort">Tort</label>
+      <input type="text" id="tort" required>
+
+      <label for="uwagi">Uwagi</label>
+      <textarea id="uwagi"></textarea>
+
+      <label for="dzien">Dzień tygodnia</label>
+      <select id="dzien" required>
+        <option>Poniedziałek</option>
+        <option>Wtorek</option>
+        <option>Środa</option>
+        <option>Czwartek</option>
+        <option>Piątek</option>
+        <option>Sobota</option>
+        <option>Niedziela</option>
+      </select>
+
+      <label for="napis">Napis na torcie</label>
+      <input type="text" id="napis">
+
+      <label for="zaliczka">Zaliczka</label>
+      <input type="text" id="zaliczka">
+
+      <label for="cena">Cena</label>
+      <input type="text" id="cena">
+
+      <button type="submit" class="submit-btn">Wyślij</button>
+    </form>
+    <img class="logo" src="./logo.png" alt="Logo">
+  </div>
+
+  <!-- TABELA -->
+  <div id="tableTab" class="tab-content">
+    <div class="controls">
+      <button onclick="exportTable()">Eksportuj</button>
+      <button onclick="clearAll()">Wyczyść</button>
+    </div>
+    <div id="tableContainer" class="table-section"></div>
+  </div>
+</div>
+
+<!-- Firebase compat SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+  // Zakładki
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(tab=>tab.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Firebase config
+  const firebaseConfig = {
+    apiKey: "AIzaSyBfdpUvgNX96k5GCiZcZx3c8swrh8Za9M8",
+    authDomain: "tabela-tort.firebaseapp.com",
+    databaseURL: "https://tabela-tort-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "tabela-tort",
+    storageBucket: "tabela-tort.firebasestorage.app",
+    messagingSenderId: "750570500693",
+    appId: "1:750570500693:web:85461ad12924d911725adc"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  const form = document.getElementById('dataForm');
+  const tableContainer = document.getElementById('tableContainer');
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const data = {
+      klient: document.getElementById('klient').value,
+      ilosc: document.getElementById('ilosc').value,
+      smak: document.getElementById('smak').value,
+      tort: document.getElementById('tort').value,
+      uwagi: document.getElementById('uwagi').value,
+      dzien: document.getElementById('dzien').value,
+      napis: document.getElementById('napis').value,
+      zaliczka: document.getElementById('zaliczka').value,
+      cena: document.getElementById('cena').value
+    };
+    db.ref('tabela').push(data);
+    form.reset();
+  });
+
+  db.ref('tabela').on('value', snapshot => {
+    tableContainer.innerHTML = '';
+    const data = snapshot.val() || {};
+    Object.values(data).forEach(row=>{
+      const div = document.createElement('div');
+      div.className = 'row';
+      div.textContent = `${row.klient} (${row.uwagi}) ${row.dzien}\n${row.ilosc} OS ${row.smak} ${row.tort} ${row.napis} ZAL${row.zaliczka} CEN${row.cena}`;
+      tableContainer.appendChild(div);
+    });
+  });
+
+  function clearAll(){
+    if(confirm("Czy na pewno usunąć wszystkie dane?")){
+      db.ref('tabela').remove();
+    }
+  }
+
+  function exportTable(){
+    let text = '';
+    document.querySelectorAll('.row').forEach(r => text += r.textContent + '\n');
+    const blob = new Blob([text], {type: 'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'tabela.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+    const printWindow = window.open('', '', 'height=600,width=800');
+    printWindow.document.write('<pre>' + text + '</pre>');
+    printWindow.document.close();
+    printWindow.print();
+  }
+</script>
+</body>
+</html>
